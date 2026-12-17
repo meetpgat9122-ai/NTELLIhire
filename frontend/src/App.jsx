@@ -1,21 +1,100 @@
-import { useState , useEffect} from 'react'
+
+import { useState, useEffect } from 'react'
 import API from './api'
 import './App.css'
 
 function App() {
   const [page, setPage] = useState('home')
   const [isLogin, setIsLogin] = useState(true)
+
   const [name, setName] = useState('')
   const [userName, setUserName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+
   const [message, setMessage] = useState('')
   const [messageType, setMessageType] = useState('')
   const [loading, setLoading] = useState(false)
+
+  // Interview listing states
   const [interviews, setInterviews] = useState([])
+  const [selectedInterview, setSelectedInterview] = useState(null)
   const [interviewsLoading, setInterviewsLoading] = useState(false)
   const [interviewError, setInterviewError] = useState('')
 
+  const [attemptId, setAttemptId] = useState(
+    () => localStorage.getItem('attemptId') || ''
+  )
+
+  const [startingInterview, setStartingInterview] = useState(false)
+ const [startError, setStartError] = useState('')
+
+ const handleStartInterview = async () => {
+  if (!selectedInterview) {
+    setMessage('Please select an interview first.')
+    setMessageType('error')
+    return
+  }
+
+  if (startingInterview) return
+
+  setStartingInterview(true)
+  setStartError('')
+  setMessage('')
+
+  try {
+    const token = localStorage.getItem('token')
+
+    const response = await API.post(
+      `/interviews/${selectedInterview._id}/start`,
+      {},
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    )
+
+    const newAttemptId = response.data._id
+
+    setAttemptId(newAttemptId)
+    localStorage.setItem('attemptId', newAttemptId)
+
+    setAttemptId(newAttemptId)
+
+    setMessage(
+      `Interview attempt created successfully! Attempt ID: ${newAttemptId}`
+    )
+    setMessageType('success')
+
+    console.log('Interview attempt created:', response.data)
+
+  } catch (error) {
+    console.error('Failed to start interview:', error)
+
+    const errorMessage =
+      error.response?.data?.message ||
+      'Unable to start interview. Please try again.'
+
+    setStartError(errorMessage)
+    setMessage(errorMessage)
+    setMessageType('error')
+
+  } finally {
+    setStartingInterview(false)
+  }
+}
+
+
+
+
+
+
+
+
+
+
+  // Login and registration
   const handleAuth = async (event) => {
     event.preventDefault()
     setMessage('')
@@ -40,8 +119,7 @@ function App() {
             },
           })
 
-          candidateName =
-            profileResponse.data.name || 'Candidate'
+          candidateName = profileResponse.data.name || 'Candidate'
         } catch (profileError) {
           console.error('Profile fetch failed:', profileError)
         }
@@ -74,6 +152,7 @@ function App() {
     }
   }
 
+  // Open login or registration page
   const openAuth = (loginMode) => {
     setIsLogin(loginMode)
     setPage('auth')
@@ -83,6 +162,7 @@ function App() {
     setPassword('')
   }
 
+  // Logout
   const logout = () => {
     localStorage.removeItem('token')
     setUserName('')
@@ -92,10 +172,53 @@ function App() {
     setName('')
     setEmail('')
     setPassword('')
+    setInterviews([])
+    setSelectedInterview(null)
+    setInterviewError('')
   }
+
+  // Fetch active interviews when dashboard opens
+  useEffect(() => {
+    if (page !== 'dashboard') return
+
+    const fetchInterviews = async () => {
+      setInterviewsLoading(true)
+      setInterviewError('')
+
+      try {
+        const token = localStorage.getItem('token')
+
+        const response = await API.get('/interviews', {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Cache-Control': 'no-cache',
+            Pragma: 'no-cache',
+          },
+          params: {
+            _t: Date.now(),
+          },
+        })
+
+        setInterviews(response.data)
+        console.log('Interviews fetched successfully:', response.data)
+      } catch (error) {
+        console.error('Failed to fetch interviews:', error)
+
+        setInterviewError(
+          error.response?.data?.message ||
+            'Failed to load interviews. Please try again.'
+        )
+      } finally {
+        setInterviewsLoading(false)
+      }
+    }
+
+    fetchInterviews()
+  }, [page])
 
   return (
     <div className="app">
+      {/* Navbar */}
       <nav className="navbar">
         <h2
           className="logo"
@@ -125,6 +248,7 @@ function App() {
         )}
       </nav>
 
+      {/* Home Page */}
       {page === 'home' ? (
         <main className="hero">
           <p className="tagline">
@@ -174,7 +298,10 @@ function App() {
             </div>
           </div>
         </main>
+
       ) : page === 'auth' ? (
+
+        /* Authentication Page */
         <main className="auth-container">
           <div className="auth-card">
             <p className="tagline">WELCOME TO INTELLIHIRE</p>
@@ -257,6 +384,7 @@ function App() {
               {isLogin
                 ? "Don't have an account?"
                 : 'Already have an account?'}{' '}
+
               <button
                 type="button"
                 className="text-button"
@@ -277,7 +405,10 @@ function App() {
             </button>
           </div>
         </main>
+
       ) : (
+
+        /* Candidate Dashboard */
         <main className="hero">
           <p className="tagline">YOUR LEARNING SPACE</p>
 
@@ -290,18 +421,83 @@ function App() {
             Start practicing and review your performance.
           </p>
 
+          {/* Phase 1: Active Interview Listing */}
+          <section className="interview-section">
+            <h2>Available Interviews</h2>
+
+            {interviewsLoading && (
+              <p>Loading interviews...</p>
+            )}
+
+            {interviewError && (
+              <p className="auth-message error">
+                {interviewError}
+              </p>
+            )}
+
+            {!interviewsLoading &&
+              !interviewError &&
+              interviews.length === 0 && (
+                <p>No active interviews available right now.</p>
+              )}
+
+            {!interviewsLoading &&
+              !interviewError &&
+              interviews.length > 0 && (
+                <div className="features">
+                  {interviews.map((interview) => (
+                    <div
+                      className="feature-card"
+                      key={interview._id}
+                    >
+                      <h3>{interview.title}</h3>
+
+                      <p>{interview.description}</p>
+
+                      <p>
+                        <strong>Duration:</strong>{' '}
+                        {interview.duration} minutes
+                      </p>
+
+                      <button
+                        className="start-button"
+                        onClick={() =>
+                          setSelectedInterview(interview)
+                        }
+                      >
+                        {selectedInterview?._id === interview._id
+                          ? 'Selected ✓'
+                          : 'Select Interview'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+            {selectedInterview && (
+              <p className="auth-message success" role="status">
+                Selected interview: {selectedInterview.title}
+              </p>
+            )}
+          </section>
+
+          {/* Candidate Dashboard Features */}
           <div className="features">
             <div className="feature-card">
               <h3>Start Interview</h3>
+
               <p>
                 Begin a technical interview and practice answering
                 questions.
               </p>
+
               <button
                 className="start-button"
                 onClick={() =>
                   setMessage(
-                    'Interview practice will be connected in the next step.'
+                    selectedInterview
+                      ? `Selected: ${selectedInterview.title}. Interview session will be connected in Phase 2.`
+                      : 'Please select an interview first.'
                   )
                 }
               >
@@ -311,31 +507,34 @@ function App() {
 
             <div className="feature-card">
               <h3>My Attempts</h3>
+
               <p>
                 Review your previous interview attempts.
               </p>
+
               <button
-                className="start-button"
-                onClick={() =>
-                  setMessage(
-                    'Your interview history will be connected in the next step.'
-                  )
-                }
-              >
-                View Attempts
-              </button>
+  className="start-button"
+  onClick={handleStartInterview}
+  disabled={startingInterview || !selectedInterview}
+>
+  {startingInterview
+    ? 'Starting Interview...'
+    : 'Start Practicing →'}
+</button>
             </div>
 
             <div className="feature-card">
               <h3>My Performance</h3>
+
               <p>
                 Check your scores and AI-generated feedback.
               </p>
+
               <button
                 className="start-button"
                 onClick={() =>
                   setMessage(
-                    'Your performance report will be connected in the next step.'
+                    'Your performance report will be connected in Phase 5.'
                   )
                 }
               >

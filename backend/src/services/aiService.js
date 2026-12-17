@@ -26,7 +26,7 @@ Return ONLY valid JSON in this format:
     "feedback": ""
 }
 
-Score should be between 0 and 10.
+Score should be between 0 and 100.
 `;
 
     const completion = await groq.chat.completions.create({
