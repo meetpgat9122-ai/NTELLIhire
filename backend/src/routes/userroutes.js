@@ -15,7 +15,14 @@ const {
 
 router.post('/users', createUser);
 
-router.get('/users', authenticateToken, getUsers);
+
+router.get(
+    '/users',
+    authenticateToken,
+    authorizeRole('Admin'),
+    getUsers
+);
+
 
 router.get('/users/:id', getUserById);
 

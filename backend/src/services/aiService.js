@@ -47,4 +47,72 @@ Score should be between 0 and 10.
     return evaluation;
 }
 
-module.exports = { evaluateAnswer };
+async function generateQuestions(title, description, numberOfQuestions) {
+
+    const prompt = `
+You are an expert technical interviewer.
+
+Generate interview questions based on the following interview:
+
+Interview Title:
+${title}
+
+Interview Description:
+${description}
+
+Generate exactly ${numberOfQuestions} questions.
+
+For every question, return:
+
+- questionText
+- type
+- difficulty
+
+Allowed type values:
+Technical
+Behavioral
+HR
+
+Allowed difficulty values:
+Easy
+Medium
+Hard
+
+Return ONLY valid JSON.
+
+Use exactly this format:
+
+{
+    "questions": [
+        {
+            "questionText": "string",
+            "type": "Technical",
+            "difficulty": "Easy"
+        }
+    ]
+}
+`;
+
+    const completion = await groq.chat.completions.create({
+        model: "openai/gpt-oss-20b",
+
+        messages: [
+            {
+                role: "user",
+                content: prompt
+            }
+        ],
+
+        temperature: 0.4
+    });
+
+    const response = completion.choices[0].message.content;
+
+    const result = JSON.parse(response);
+
+    return result.questions;
+}
+
+
+
+module.exports = { evaluateAnswer, generateQuestions };
